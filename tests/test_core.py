@@ -2,11 +2,25 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pandas as pd
 
 from data_handler import ContactDataError, normalize_contacts, render_template, resolve_individual_pdf, sanitize_phone
 from state_manager import StateManager
+from whatsapp_engine import WhatsAppEngine, wa_selectors
+
+
+class FakeLocator:
+    def __init__(self):
+        self.clicked = False
+        self.files = []
+
+    async def click(self, **kwargs):
+        self.clicked = True
+
+    async def set_input_files(self, path, **kwargs):
+        self.files.append(path)
 
 
 class ContactDataTests(unittest.TestCase):
@@ -49,6 +63,29 @@ class RecoveryTests(unittest.TestCase):
             self.assertIn("verify delivery manually", row["error"])
             self.assertIsNone(recovered.next_pending("one"))
             self.assertEqual(recovered.get_campaign("one")["status"], "Interrupted")
+
+
+class PdfAttachmentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pdf_attachment_awaits_async_locator_helpers(self):
+        attachment = FakeLocator()
+        document = FakeLocator()
+        upload = FakeLocator()
+        send = FakeLocator()
+        engine = WhatsAppEngine(lambda *_: None)
+        with (
+            patch.object(wa_selectors, "outgoing_message_count", new=AsyncMock(return_value=0)),
+            patch.object(wa_selectors, "attachment_button", new=AsyncMock(return_value=attachment)),
+            patch.object(wa_selectors, "document_menu_item", new=AsyncMock(return_value=document)),
+            patch.object(wa_selectors, "pdf_file_input", new=AsyncMock(return_value=upload)),
+            patch.object(wa_selectors, "send_button", new=AsyncMock(return_value=send)),
+            patch.object(engine, "_confirm_submission", new=AsyncMock()),
+        ):
+            await engine._send_pdf(None, Path("worksheet.pdf"), "", 30)
+
+        self.assertTrue(attachment.clicked)
+        self.assertTrue(document.clicked)
+        self.assertEqual(upload.files, ["worksheet.pdf"])
+        self.assertTrue(send.clicked)
 
 
 if __name__ == "__main__":

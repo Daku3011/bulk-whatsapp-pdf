@@ -114,9 +114,11 @@ class WhatsAppEngine:
 
     async def _send_pdf(self, page: Page, pdf_path: Path, caption: str, timeout: int) -> None:
         before = await wa_selectors.outgoing_message_count(page)
-        await wa_selectors.attachment_button(page).click()
+        attachment = await wa_selectors.attachment_button(page)
+        await attachment.click()
         try:
-            await wa_selectors.document_menu_item(page).click(timeout=5000)
+            document_option = await wa_selectors.document_menu_item(page)
+            await document_option.click(timeout=5000)
         except Exception:
             pass
         upload = await wa_selectors.pdf_file_input(page)
