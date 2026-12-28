@@ -1,0 +1,55 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+from data_handler import ContactDataError, normalize_contacts, render_template, resolve_individual_pdf, sanitize_phone
+from state_manager import StateManager
+
+
+class ContactDataTests(unittest.TestCase):
+    def test_phone_normalization_and_invalid_phone(self):
+        self.assertEqual(sanitize_phone("(987) 654-3210", "91"), ("+919876543210", None))
+        normalized, error = sanitize_phone("123", "91")
+        self.assertTrue(normalized.startswith("+"))
+        self.assertIsNotNone(error)
+        self.assertIsNotNone(sanitize_phone("98765abc10", "91")[1])
+        self.assertIsNotNone(sanitize_phone("9876543210", "")[1])
+
+    def test_dynamic_columns_and_unknown_template_field(self):
+        frame = pd.DataFrame([{"Phone": "9876543210", "Student": "નમસ્તે", "Batch": "A"}])
+        contact = normalize_contacts(frame, "Phone", "Student", "91")[0]
+        self.assertEqual(render_template("Hi {Name}, {Batch}", contact), "Hi નમસ્તે, A")
+        with self.assertRaises(ContactDataError):
+            render_template("Hi {Guardian}", contact)
+
+    def test_pdf_path_cannot_escape_selected_folder(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "pdfs"
+            root.mkdir()
+            self.assertEqual(resolve_individual_pdf("student.pdf", root), (root / "student.pdf").resolve())
+            with self.assertRaises(ContactDataError):
+                resolve_individual_pdf("../outside.pdf", root)
+
+
+class RecoveryTests(unittest.TestCase):
+    def test_interrupted_sending_row_is_failed_not_pending(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "state.sqlite3"
+            manager = StateManager(database)
+            manager.create_campaign("one", {}, "Hello {Name}", [{"Name": "A", "Phone": "+911234567890"}])
+            with sqlite3.connect(database) as db:
+                db.execute("UPDATE contacts SET status='Sending' WHERE campaign_id='one'")
+                db.execute("UPDATE campaigns SET status='Running' WHERE id='one'")
+            recovered = StateManager(database)
+            row = recovered.contacts("one")[0]
+            self.assertEqual(row["status"], "Failed")
+            self.assertIn("verify delivery manually", row["error"])
+            self.assertIsNone(recovered.next_pending("one"))
+            self.assertEqual(recovered.get_campaign("one")["status"], "Interrupted")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classroom Notes | WhatsApp Sender</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">CN</div>
+    <div><h1>Classroom Notes</h1><p>Private, local WhatsApp Web sender</p></div>
+    <div class="local-pill"><span></span> This device only</div>
+  </header>
+
+  <main>
+    <section class="notice">
+      <strong>For opted-in students and parents only.</strong>
+      WhatsApp Web is controlled in a visible Chromium window. Review every recipient, preview and PDF before sending.
+    </section>
+
+    <section class="card">
+      <div class="section-title"><span class="step">01</span><div><h2>Import your class list</h2><p>CSV or Excel, with any column order.</p></div></div>
+      <div class="import-row">
+        <label class="file-button">Choose CSV / XLSX<input id="contactsFile" type="file" accept=".csv,.xlsx"></label>
+        <span id="importName" class="muted">No file selected</span>
+        <label class="inline-field">Default country code
+          <div class="country-input"><span>+</span><input id="countryCode" value="91" inputmode="numeric" aria-label="Default country code"></div>
+        </label>
+      </div>
+      <div id="mapping" class="mapping hidden">
+        <label>Phone column<select id="phoneColumn"></select></label>
+        <label>Name column<select id="nameColumn"></select></label>
+        <button id="normalizeButton" class="button secondary">Load contacts</button>
+      </div>
+      <div class="filter-row hidden" id="filterRow">
+        <label>Filter by Batch / group<select id="groupFilter"><option value="">All groups</option></select></label>
+        <label>Search<input id="contactSearch" placeholder="Name or phone"></label>
+        <button id="selectVisible" class="button ghost">Select visible</button>
+        <button id="clearVisible" class="button ghost">Clear visible</button>
+        <span id="contactCount" class="muted"></span>
+      </div>
+      <div id="contactsTableWrap" class="table-wrap hidden">
+        <table><thead id="contactsHead"></thead><tbody id="contactsBody"></tbody></table>
+      </div>
+    </section>
+
+    <section class="grid-two">
+      <section class="card">
+        <div class="section-title"><span class="step">02</span><div><h2>Compose the message</h2><p>Personalize with any imported column.</p></div></div>
+        <div class="composer-grid">
+          <label class="full">Message template
+            <textarea id="template" rows="7" placeholder="Hello {Name},&#10;&#10;Your {Subject} worksheet is attached."></textarea>
+          </label>
+          <div class="format-help full">WhatsApp formatting works: <b>*bold*</b>, <i>_italic_</i>, and new lines.</div>
+          <div class="preview-box full">
+            <div class="preview-head"><strong>Live preview</strong><div><button id="previewPrev" class="tiny-button" aria-label="Previous contact">‹</button><span id="previewIndex">0 / 0</span><button id="previewNext" class="tiny-button" aria-label="Next contact">›</button></div></div>
+            <div id="previewText" class="preview-text">Import contacts to see a personalized preview.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title"><span class="step">03</span><div><h2>Attach a PDF</h2><p>Choose one shared file or individual files.</p></div></div>
+        <div class="radio-stack">
+          <label class="radio-card"><input type="radio" name="pdfMode" value="none" checked><span><b>Text only</b><small>No attachment</small></span></label>
+          <label class="radio-card"><input type="radio" name="pdfMode" value="shared"><span><b>Shared PDF</b><small>One file for selected contacts</small></span></label>
+          <label class="radio-card"><input type="radio" name="pdfMode" value="individual"><span><b>Individual PDFs</b><small>Filename from each contact row</small></span></label>
+        </div>
+        <div id="sharedPdfFields" class="pdf-fields hidden">
+          <label class="file-button compact">Choose shared PDF<input id="sharedPdfFile" type="file" accept=".pdf,application/pdf"></label><span id="sharedPdfName" class="muted">No PDF chosen</span>
+        </div>
+        <div id="individualPdfFields" class="pdf-fields hidden">
+          <label>PDF folder path<input id="pdfFolder" placeholder="For example: C:\Class PDFs or /home/teacher/class-pdfs"></label>
+          <label>Filename column<select id="pdfColumn"></select></label>
+          <p class="help">Enter a local folder path; use filenames such as <code>RollNo.pdf</code> in your sheet. Absolute paths outside the folder are rejected.</p>
+        </div>
+        <label id="textOnlyFallback" class="check-row hidden"><input id="sendTextWithoutPdf" type="checkbox"> Send text if a student's PDF is missing</label>
+        <label id="captionOption" class="check-row hidden"><input id="captionMode" type="checkbox"> Use the message as the PDF caption (one message bubble)</label>
+        <div class="preflight-row"><button id="preflightButton" class="button secondary">Validate selected contacts &amp; PDFs</button><span id="preflightSummary" class="muted"></span></div>
+        <div id="preflightDetails" class="preflight-details"></div>
+      </section>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><span class="step">04</span><div><h2>Review pacing &amp; send</h2><p>Test first, then start or simulate a campaign.</p></div></div>
+      <div class="settings-grid">
+        <label>Min delay (seconds)<input id="delayMin" type="number" min="0" value="18"></label>
+        <label>Max delay (seconds)<input id="delayMax" type="number" min="0" value="35"></label>
+        <label>Messages per batch<input id="batchSize" type="number" min="1" value="20"></label>
+        <label>Break after batch (seconds)<input id="cooldown" type="number" min="0" value="180"></label>
+        <label>Daily warning at<input id="dailyLimit" type="number" min="1" value="80"></label>
+        <label>PDF upload timeout (seconds)<input id="uploadTimeout" type="number" min="10" value="180"></label>
+      </div>
+      <div class="daily-note"><strong>Daily count:</strong> <span id="dailyCount">0</span> successful messages recorded today. This is a soft warning, not a platform limit.</div>
+      <div class="send-row">
+        <label class="test-phone">Test number<input id="testPhone" placeholder="+91 98765 43210" inputmode="tel"></label>
+        <button id="testSend" class="button secondary">Send test</button>
+        <label class="toggle"><input id="dryRun" type="checkbox"><span>Dry run (simulation)</span></label>
+        <label class="check-row consent"><input id="optInConfirmed" type="checkbox"> I confirm selected recipients opted in</label>
+        <button id="startCampaign" class="button primary">Start campaign</button>
+      </div>
+      <div class="control-row">
+        <button id="pauseCampaign" class="button secondary" disabled>Pause</button>
+        <button id="resumeCampaign" class="button secondary" disabled>Resume</button>
+        <button id="stopCampaign" class="button danger" disabled>Stop after current message</button>
+        <span id="campaignStatus" class="status-text">No active campaign</span>
+      </div>
+      <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+      <div class="progress-caption"><div id="progressText" class="muted">0 of 0 contacts completed</div><div id="etaText" class="muted">ETA: —</div></div>
+      <div id="reportLinks" class="report-links"></div>
+      <div class="log-box" id="logConsole" aria-live="polite"><div class="log-entry muted">Campaign activity will appear here.</div></div>
+    </section>
+
+    <section class="card prior-campaigns">
+      <div class="section-title"><div><h2>Saved campaigns</h2><p>Interrupted sends are marked failed for manual verification, never retried automatically.</p></div><button id="refreshCampaigns" class="button ghost">Refresh</button></div>
+      <div id="campaignList" class="campaign-list"></div>
+    </section>
+  </main>
+  <footer>All contact files, session data, PDFs and reports remain on this computer.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

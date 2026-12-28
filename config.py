@@ -1,0 +1,25 @@
+from pathlib import Path
+
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+SESSION_DIR = DATA_DIR / "wa_session"
+UPLOAD_DIR = DATA_DIR / "uploads"
+PDF_DIR = DATA_DIR / "pdfs"
+REPORT_DIR = DATA_DIR / "reports"
+SCREENSHOT_DIR = DATA_DIR / "error_screenshots"
+DATABASE_PATH = DATA_DIR / "campaigns.sqlite3"
+
+for directory in (DATA_DIR, SESSION_DIR, UPLOAD_DIR, PDF_DIR, REPORT_DIR, SCREENSHOT_DIR):
+    directory.mkdir(parents=True, exist_ok=True)
+
+APP_HOST = "127.0.0.1"
+APP_PORT = 8765
+DEFAULT_COUNTRY_CODE = "91"
+DEFAULT_DELAY_MIN = 18
+DEFAULT_DELAY_MAX = 35
+DEFAULT_BATCH_SIZE = 20
+DEFAULT_COOLDOWN_SECONDS = 180
+DEFAULT_DAILY_WARNING_LIMIT = 80
+DEFAULT_UPLOAD_TIMEOUT_SECONDS = 180
+MAX_PDF_WARNING_MB = 20
