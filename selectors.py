@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
+import re
 import sysconfig
 from pathlib import Path
 from typing import Any
@@ -94,17 +96,35 @@ async def composer(page: Any) -> Any:
     raise RuntimeError("WhatsApp message composer was not found.")
 
 
-async def send_button(page: Any) -> Any:
+async def send_button(page: Any, timeout: int = 20) -> Any:
+    deadline = asyncio.get_running_loop().time() + max(1, timeout)
     for name in SEND_BUTTON_NAMES:
         candidate = page.get_by_role("button", name=name, exact=True).last
+        remaining_ms = int((deadline - asyncio.get_running_loop().time()) * 1000)
+        if remaining_ms <= 0:
+            break
         try:
-            if await candidate.is_visible(timeout=500):
+            if await candidate.is_visible(timeout=min(500, remaining_ms)):
                 return candidate
         except Exception:
             continue
-    candidate = page.locator('button[aria-label*="Send"], [data-testid*="send"]').last
-    if await candidate.is_visible(timeout=1000):
-        return candidate
+    candidates = [
+        page.get_by_role("button", name=re.compile("send", re.IGNORECASE)).last,
+        page.locator(
+            '[aria-label*="send" i], [title*="send" i], [data-testid*="send" i], '
+            '[role="button"]:has([data-icon="send"]), button:has([data-icon="send"]), '
+            '[tabindex="0"]:has([data-icon="send"])'
+        ).last,
+    ]
+    for candidate in candidates:
+        remaining_ms = int((deadline - asyncio.get_running_loop().time()) * 1000)
+        if remaining_ms <= 0:
+            break
+        try:
+            await candidate.wait_for(state="visible", timeout=remaining_ms)
+            return candidate
+        except Exception:
+            continue
     raise RuntimeError("WhatsApp Send button was not found.")
 
 

@@ -130,7 +130,7 @@ class WhatsAppEngine:
                 await caption_box.fill(caption)
             except Exception as exc:
                 raise RuntimeError(f"Could not enter the PDF caption: {exc}") from exc
-        button = await wa_selectors.send_button(page)
+        button = await wa_selectors.send_button(page, timeout=timeout)
         await button.click(timeout=timeout * 1000)
         await self._confirm_submission(page, before, timeout, button)
 

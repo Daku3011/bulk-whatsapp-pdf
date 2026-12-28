@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -12,15 +13,41 @@ from whatsapp_engine import WhatsAppEngine, wa_selectors
 
 
 class FakeLocator:
-    def __init__(self):
+    def __init__(self, visible=False):
         self.clicked = False
         self.files = []
+        self.visible = visible
+
+    @property
+    def last(self):
+        return self
 
     async def click(self, **kwargs):
         self.clicked = True
 
     async def set_input_files(self, path, **kwargs):
         self.files.append(path)
+
+    async def is_visible(self, **kwargs):
+        return self.visible
+
+    async def wait_for(self, **kwargs):
+        if not self.visible:
+            raise TimeoutError("not visible")
+
+
+class FakeSendLocatorPage:
+    def __init__(self, role_locator=None, css_locator=None):
+        self.role_locator = role_locator or FakeLocator()
+        self.css_locator = css_locator or FakeLocator()
+
+    def get_by_role(self, role, name, exact=False):
+        if isinstance(name, re.Pattern):
+            return self.role_locator
+        return FakeLocator()
+
+    def locator(self, selector):
+        return self.css_locator
 
 
 class ContactDataTests(unittest.TestCase):
@@ -66,6 +93,16 @@ class RecoveryTests(unittest.TestCase):
 
 
 class PdfAttachmentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_send_button_finds_dynamic_accessible_name(self):
+        expected = FakeLocator(visible=True)
+        candidate = await wa_selectors.send_button(FakeSendLocatorPage(role_locator=expected))
+        self.assertIs(candidate, expected)
+
+    async def test_send_button_falls_back_to_icon_control(self):
+        expected = FakeLocator(visible=True)
+        candidate = await wa_selectors.send_button(FakeSendLocatorPage(css_locator=expected))
+        self.assertIs(candidate, expected)
+
     async def test_pdf_attachment_awaits_async_locator_helpers(self):
         attachment = FakeLocator()
         document = FakeLocator()
